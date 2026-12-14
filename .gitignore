@@ -1,0 +1,22 @@
+# Python
+.venv/
+.venv*/
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# MuJoCo Menagerie Go2 model: cloned at the pinned commit (README / setup.bat), not stored here
+mujoco_menagerie/
+
+# Twin data: only the recorded real-dog actions are versioned (the twin replays them)
+data/*
+!data/actions/
+data/actions/_duplicates/
+
+# Large demo videos (GitHub refuses files over 100 MB) and backups
+*.mov
+*.mp4
+*_backup.*
+*_backup_*.md
+*.bak

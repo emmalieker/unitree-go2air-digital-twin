@@ -1,0 +1,5 @@
+# Python 3.13 recommended (3.12-3.14 have wheels for all of these on Windows, macOS and Linux).
+# Versions = the ones the twin was tested with on the Mac (2026-12).
+mujoco==4.1.0
+numpy==2.5.5
+opencv-python==5.1.0.95

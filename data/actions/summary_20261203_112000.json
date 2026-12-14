@@ -1,0 +1,249 @@
+{
+  "started": "20261203_112000",
+  "files": [
+    {
+      "file": "sit_down_1.csv",
+      "label": "Sit Down",
+      "rows": 87
+    },
+    {
+      "file": "reset_after_sit_down_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 86
+    },
+    {
+      "file": "sit_down_2.csv",
+      "label": "Sit Down",
+      "rows": 87
+    },
+    {
+      "file": "reset_after_sit_down_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "shake_hands_1.csv",
+      "label": "Shake Hands",
+      "rows": 147
+    },
+    {
+      "file": "reset_after_shake_hands_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "shake_hands_2.csv",
+      "label": "Shake Hands",
+      "rows": 148
+    },
+    {
+      "file": "reset_after_shake_hands_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 86
+    },
+    {
+      "file": "greet_1.csv",
+      "label": "Greet",
+      "rows": 207
+    },
+    {
+      "file": "reset_after_greet_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 86
+    },
+    {
+      "file": "greet_2.csv",
+      "label": "Greet",
+      "rows": 207
+    },
+    {
+      "file": "reset_after_greet_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 88
+    },
+    {
+      "file": "love_1.csv",
+      "label": "Love",
+      "rows": 177
+    },
+    {
+      "file": "reset_after_love_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "love_2.csv",
+      "label": "Love",
+      "rows": 177
+    },
+    {
+      "file": "reset_after_love_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "stretch_1.csv",
+      "label": "Stretch",
+      "rows": 147
+    },
+    {
+      "file": "reset_after_stretch_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "stretch_2.csv",
+      "label": "Stretch",
+      "rows": 146
+    },
+    {
+      "file": "reset_after_stretch_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "locking_posture___prone_1.csv",
+      "label": "Locking Posture / prone",
+      "rows": 87
+    },
+    {
+      "file": "reset_after_locking_posture___prone_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "locking_posture___prone_2.csv",
+      "label": "Locking Posture / prone",
+      "rows": 87
+    },
+    {
+      "file": "reset_after_locking_posture___prone_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 86
+    },
+    {
+      "file": "damping_1.csv",
+      "label": "Damping",
+      "rows": 107
+    },
+    {
+      "file": "reset_after_damping_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "damping_2.csv",
+      "label": "Damping",
+      "rows": 107
+    },
+    {
+      "file": "reset_after_damping_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "dance_1.csv",
+      "label": "Dance",
+      "rows": 267
+    },
+    {
+      "file": "reset_after_dance_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "dance_2.csv",
+      "label": "Dance",
+      "rows": 267
+    },
+    {
+      "file": "reset_after_dance_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "pounce_1.csv",
+      "label": "Pounce",
+      "rows": 127
+    },
+    {
+      "file": "reset_after_pounce_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "pounce_2.csv",
+      "label": "Pounce",
+      "rows": 127
+    },
+    {
+      "file": "reset_after_pounce_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 88
+    },
+    {
+      "file": "jump_forward_1.csv",
+      "label": "Jump Forward",
+      "rows": 128
+    },
+    {
+      "file": "reset_after_jump_forward_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "jump_forward_2.csv",
+      "label": "Jump Forward",
+      "rows": 128
+    },
+    {
+      "file": "reset_after_jump_forward_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "damping__soft_e_stop_1.csv",
+      "label": "Damping (soft e-stop)",
+      "rows": 97
+    },
+    {
+      "file": "reset_after_damping__soft_e_stop_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "damping__soft_e_stop_2.csv",
+      "label": "Damping (soft e-stop)",
+      "rows": 97
+    },
+    {
+      "file": "reset_after_damping__soft_e_stop_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "reset___stand_up_from_a_fall_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 97
+    },
+    {
+      "file": "reset_after_reset___stand_up_from_a_fall_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "reset___stand_up_from_a_fall_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 97
+    },
+    {
+      "file": "reset_after_reset___stand_up_from_a_fall_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    }
+  ],
+  "rates_hz": {
+    "rt/lf/lowstate": 1.0,
+    "rt/lf/sportmodestate": 20.0
+  }
+}

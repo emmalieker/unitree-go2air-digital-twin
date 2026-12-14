@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "unitree-go2air-digital-twin: MuJoCo digital twin of the Unitree Go2 Air robot dog that existing control scripts connect to unchanged"
+type: software
+authors:
+  - family-names: "Lieker"
+    given-names: "Emma L. D."
+version: 1.13.4
+date-released: 2026-12-11
+license: MIT
+keywords:
+  - unitree
+  - go2
+  - robot dog
+  - quadruped
+  - robotics
+  - mujoco
+  - digital twin
+  - simulation
+repository-code: "https://github.com/emmalieker/unitree-go2air-digital-twin"
+references:
+  - type: software
+    title: "MuJoCo Menagerie"
+    authors:
+      - name: "Google DeepMind"
+    repository-code: "https://github.com/google-deepmind/mujoco_menagerie"

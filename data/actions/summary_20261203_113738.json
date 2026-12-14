@@ -1,0 +1,29 @@
+{
+  "started": "20261203_113738",
+  "files": [
+    {
+      "file": "pounce_1.csv",
+      "label": "Pounce",
+      "rows": 128
+    },
+    {
+      "file": "reset_after_pounce_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "pounce_2.csv",
+      "label": "Pounce",
+      "rows": 127
+    },
+    {
+      "file": "reset_after_pounce_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    }
+  ],
+  "rates_hz": {
+    "rt/lf/lowstate": 1.0,
+    "rt/lf/sportmodestate": 20.0
+  }
+}
