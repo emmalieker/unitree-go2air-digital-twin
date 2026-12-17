@@ -59,6 +59,11 @@ Twin terminal keys (type, then Enter): `1` stand up, `2` sit, `0` damping (soft 
 action (stand up, sit, lie down, lock posture, e-stop, shake hands, greet, love, stretch, content, scrape, wiggle,
 dance, pounce, jump, ball, course, maze, race, reset), a hold-to-walk pad (arrows walk/strafe, ↺ ↻ turn, release = stop;
 keyboard W A S D, Q E, Space = stop) with speed sliders, and a live status box. It only ever talks to the twin.
+**Ball keys** (panel tab active): hold the arrow keys to move the ball across the room (↑ = away from the start,
+← = left of the start, two arrows = diagonal) at `BALL_KEY_SPEED_MS` (0.6 m/s); Page Up / Page Down (Mac: fn + ↑ / ↓)
+move it up / down at `BALL_KEY_SPEED_Z_MS` (0.4 m/s), up to `BALL_MAX_HEIGHT_M`; a quick tap moves it `BALL_KEY_STEP_M`
+(10 cm). The ball stays where you leave it, even in the air (`BALL_KEY_HOLD`), so with the follow-ball script you can lead
+the twin through the course. Mouse drag, key `b` or the ball pad hand it back to physics.
 
 **World modules** (`twin_modules/`, hidden at start, only one shown at a time). `WORLD_MODULES` at the top of
 `twin_world.py` says which ones this twin builds: `("course", "maze", "race")` by default. Drop a name for a

@@ -86,8 +86,16 @@ v1.13.2: Reset from sitting replays the recorded sit -> stand (reset_after_sit_d
          pitch (about -0.85 rad) had tripped the 'fallen over' check (0.8 rad), so the twin dropped flat first.
 v1.13.4: the red drag marker (Ctrl+right-drag) is much smaller (DRAG_MARKER_SCALE), so it sits inside
          the ball instead of swallowing it.
+v1.14.0: ball keys on the panel page: hold the arrows to move the ball across the room (diagonals with
+         two arrows), Page Up / Page Down = up / down; a quick tap moves it BALL_KEY_STEP_M. The ball
+         stays where the keys put it (BALL_KEY_HOLD), so it can lead the twin, e.g. through the course.
 
-Author: Emma L. D. Lieker, 2026-12-10 (1.13.3, 1.13.4: 2026-12-11), Version 1.13.4
+v1.14.1: SHOW_OVERLAY False by default (user: all scripts).
+v1.15.0: the viewer camera follows the dog by default (VIEWER_FOLLOW); terminal f (then Enter) or the
+         panel button toggles it; Esc in the viewer also frees the camera (MuJoCo's own key).
+v1.15.1: no log CSV by default (LOG_ON False; a day of running wrote 517 MB).
+
+Author: Emma L. D. Lieker, 2026-12-10 (1.13.3, 1.13.4: 2026-12-11; 1.14.0, 1.14.1: 2026-12-16; 1.15.0, 1.15.1: 2026-12-17), Version 1.15.1
 """
 # =============================================================================
 # MASTER VALUES - edit these; everything below is derived from them.
@@ -191,6 +199,16 @@ BALL_MAX_SPEED_MS = 3.0                     # the ball never moves faster than t
 BALL_AREA_M      = 5.0                      # the ball stays within this distance of the dog
 BALL_STEP_M      = 0.25                     # panel ball pad: one press moves the ball this far
 BALL_ROLL_SPEED_MS = 0.3                    # panel ball pad: speed of "roll around" / "roll away"
+# Ball keys (panel page, browser tab active): arrows = room x/y (up = +x, left = +y), Page Up/Down = z
+BALL_KEYS_ON     = True
+BALL_KEY_SPEED_MS = 0.6                     # hold speed across the floor (the twin walks up to ~0.8 m/s)
+BALL_KEY_SPEED_Z_MS = 0.4                   # hold speed up / down
+BALL_KEY_STEP_M  = 0.10                     # a quick tap moves the ball this far (x, y or z)
+BALL_KEY_TAP_S   = 0.15                     # a key held longer than this moves the ball at the hold speed
+BALL_KEY_DIAG_SAME_SPEED = True             # two arrows: diagonal as fast as straight (not 1.4x)
+BALL_KEY_HOLD    = True                     # the ball stays where the keys put it (even in the air);
+                                            # mouse drag, key b or the ball pad give it back to physics
+BALL_KEY_TIMEOUT_S = 0.5                    # no key news for this long (tab lost focus) = stop
 
 # World modules (which ones are built: twin_world.WORLD_MODULES; layout and sizes: twin_modules/<name>.py)
 WORLD_ON_START   = None                     # None | a name from twin_world.WORLD_MODULES (only one is shown at a time)
@@ -211,8 +229,12 @@ PANEL_SPEED      = (0.5, 0.3, 0.8)          # default walk vx m/s, strafe vy m/s
 
 # Viewer window shortcuts (keys 0-5 belong to the viewer: they show/hide shape groups)
 VIEWER_KEYS      = {"7": "1", "8": "2", "9": "0", "6": "b"}   # viewer key -> terminal command (stand, sit, e-stop, ball)
-SHOW_OVERLAY     = True                     # write the dog's mode and the key legend in the viewer
+SHOW_OVERLAY     = False                    # write the dog's mode and the key legend in the viewer
+VIEWER_FOLLOW    = True                     # viewer camera follows the dog (toggle: FOLLOW_KEY, panel button)
+FOLLOW_KEY       = "f"                      # terminal key (then Enter); viewer letters are MuJoCo's own
+FOLLOW_VIEW      = (3.0, -25.0)             # camera distance (m) and elevation (deg) when following starts
 
+LOG_ON           = False                    # True = write a 100 Hz log CSV (pose, mode, commands, events)
 LOG_DIR          = "data/recordings"        # relative = next to this script
 WORLD_FILE       = None                     # None = twin_world.py; or a path to another world module (--world FILE)
 WINDOW_LABEL     = ""                       # shown after "DIGITAL TWIN" in the viewer (e.g. "P1"); --label TEXT
@@ -599,6 +621,9 @@ class Twin:
         self.replay_mode = 1
         self.ball_drag = None             # viewer drag target for the ball centre (set by the main loop)
         self.ball_motion = None           # panel: "circle" | "away" | None
+        self.ball_key_v = np.zeros(3)     # ball keys: held direction (-1..1 per axis, room frame)
+        self.ball_key_until = 0.0         # sim time when held keys time out
+        self.ball_hold = None             # ball keys: position the ball is held at (None = physics)
         self.target_dq = np.zeros(12)
         self.boot_pending = BOOT_STAND_UP and posture != "stand"
         self.v_kin = np.zeros(3)          # walking: enforced vx, vy (world), wz
@@ -1207,6 +1232,33 @@ class Twin:
         d, dt, r_b = self.d, self.m.opt.timestep, BALL_DIAMETER_M / 2
         bq, bv = self.ball_q, self.ball_v
         body = self.m.body("ball").id
+        if self.ball_hold is not None and (self.ball_drag is not None or self.ball_motion is not None
+                                           or np.linalg.norm(d.qpos[bq:bq + 3] - self.ball_hold) > 0.05):
+            self.ball_hold = None                            # dragged, rolled or moved elsewhere (b, reset)
+            self.ball_key_v[:] = 0
+        if self.ball_drag is None and self.ball_motion is None and \
+                (self.ball_hold is not None or self.ball_key_v.any()):
+            if d.time > self.ball_key_until:
+                self.ball_key_v[:] = 0
+            v = self.ball_key_v.copy()
+            n = np.linalg.norm(v[:2])
+            if BALL_KEY_DIAG_SAME_SPEED and n > 1:
+                v[:2] /= n
+            v *= (BALL_KEY_SPEED_MS, BALL_KEY_SPEED_MS, BALL_KEY_SPEED_Z_MS)
+            if not BALL_KEY_HOLD and not v.any():
+                self.ball_hold = None                        # keys released: physics again
+                d.qfrc_applied[bv + 2] = 0.0
+                return
+            now = (self.ball_hold if self.ball_hold is not None else d.qpos[bq:bq + 3]).copy()
+            new = now + v * dt
+            new[2] = min(max(new[2], r_b), BALL_MAX_HEIGHT_M + r_b)
+            self.ball_hold = new                             # where the step below takes it
+            d.qpos[bq:bq + 3] = now
+            d.qvel[bv:bv + 3] = (new - now) / dt
+            d.qvel[bv + 3:bv + 6] = 0
+            d.qfrc_applied[bv + 2] = self.m.body_mass[body] * -self.m.opt.gravity[2]   # float: cancel gravity
+            return
+        d.qfrc_applied[bv + 2] = 0.0
         if self.ball_drag is not None:
             tgt = np.array(self.ball_drag, float)
             tgt[2] = min(max(tgt[2], r_b), BALL_MAX_HEIGHT_M + r_b)
@@ -1251,6 +1303,27 @@ class Twin:
                 d.qvel[bv:bv + 2] -= out * rel / dist
             if self.ball_motion == "away":
                 self.ball_motion = None
+        if self.ball_hold is not None:                       # keys: stay in sync with the limits above
+            self.ball_hold[:2] = d.qpos[bq:bq + 2]
+
+    def ball_key(self, v=None, step=None):
+        """Panel ball keys: v = held direction (x, y, z in -1..1, room frame), step = one tap."""
+        if not (BALL_ON and BALL_KEYS_ON):
+            return
+        bq, bv, r_b = self.ball_q, self.ball_v, BALL_DIAMETER_M / 2
+        self.ball_motion = None
+        if step is not None:
+            pos = (self.ball_hold if self.ball_hold is not None else self.d.qpos[bq:bq + 3]).copy()
+            pos += np.clip(np.array(step, float), -1, 1) * BALL_KEY_STEP_M
+            pos[2] = min(max(pos[2], r_b), BALL_MAX_HEIGHT_M + r_b)
+            self.ball_hold = pos
+            self.d.qpos[bq:bq + 3] = pos
+            self.d.qvel[bv:bv + 6] = 0
+        if v is not None:
+            self.ball_key_v[:] = np.clip(np.array(v, float), -1, 1)
+            self.ball_key_until = self.d.time + BALL_KEY_TIMEOUT_S
+            if self.ball_hold is None and self.ball_key_v.any():
+                self.ball_hold = self.d.qpos[bq:bq + 3].copy()
 
     def ball_cmd(self, name):
         """Panel ball pad: front, closer, farther, left, right (dog's view), circle, away, stop."""
@@ -1407,7 +1480,7 @@ PANEL_ACTIONS = [("recover", "Stand up"), ("sit", "Sit"), ("lie", "Lie down"), (
                  ("shake_hands", "Shake hands"), ("greet", "Greet"), ("love", "Love"), ("stretch", "Stretch"),
                  ("content", "Content"), ("scrape", "Scrape"), ("wiggle", "Wiggle hips"), ("dance", "Dance"),
                  ("pounce", "Pounce"), ("jump", "Jump forward"), ("ball", "Ball in front"), ("course", "Obstacle course on/off"),
-                 ("maze", "Maze on/off (new maze)"), ("hint", "Maze way-out arrows on/off"),
+                 ("maze", "Maze on/off (new maze)"), ("hint", "Maze way-out arrows on/off"), ("follow", "Camera follow on/off"),
                  ("reset", "Reset twin to start")]
 
 PANEL_HTML = """<!doctype html><html><head><meta charset="utf-8">
@@ -1450,6 +1523,7 @@ label{display:flex;gap:8px;align-items:center}
   <span></span><button data-b="closer" title="closer">&#9660;</button><button data-b="stop" title="stop the ball">&#9632;</button>
  </div>
  <p class="sub" style="text-align:center;margin:10px 0 0">&#9650;&#9660;&#9664;&#9654; move one step &middot; &#9679; in front &middot; &#10227; roll around the dog &middot; &#8689; roll away &middot; &#9632; stop</p>
+ <p class="sub" style="text-align:center;margin:6px 0 0" id="bkeys">Keyboard (this tab active): hold the arrow keys to move the ball across the room (&#8593; = away from the start, two arrows = diagonal), Page Up / Page Down = up / down, a quick tap = one small step.</p>
 </div>
 <div class="card" id="racecard"><label>player <input id="pname" maxlength="20" placeholder="name or initials"
  style="font:inherit;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg)"></label>
@@ -1475,6 +1549,14 @@ const K={w:[1,0,0],s:[-1,0,0],a:[0,1,0],d:[0,-1,0],q:[0,0,1],e:[0,0,-1]};let hel
 addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toLowerCase();if(k===' '){e.preventDefault();stop();post({act:'stop_move'});return}if(K[k]){held=k;start(K[k])}});
 addEventListener('keyup',e=>{if(e.key.toLowerCase()===held){held=null;stop()}});
 addEventListener('blur',stop);
+const BK={ArrowUp:[1,0,0],ArrowDown:[-1,0,0],ArrowLeft:[0,1,0],ArrowRight:[0,-1,0],PageUp:[0,0,1],PageDown:[0,0,-1]};
+const bheld=new Map();let btimer=null;
+function bvel(){const v=[0,0,0],now=performance.now();for(const [k,t0] of bheld)if(now-t0>=TAP_MS)BK[k].forEach((c,i)=>v[i]+=c);return v.map(c=>Math.max(-1,Math.min(1,c)));}
+function bsend(){post({ballkey:{v:bvel()}});if(!bheld.size){clearInterval(btimer);btimer=null;}}
+if(BKEYS){addEventListener('keydown',e=>{if(!BK[e.key]||e.target===pname)return;e.preventDefault();if(e.repeat||bheld.has(e.key))return;
+ bheld.set(e.key,performance.now());post({ballkey:{step:BK[e.key]}});if(!btimer)btimer=setInterval(bsend,100);});
+ addEventListener('keyup',e=>{if(!bheld.has(e.key))return;bheld.delete(e.key);bsend();});
+ addEventListener('blur',()=>{bheld.clear();bsend();});}else{bkeys.style.display='none';}
 async function poll(){try{const r=await fetch('/state');const s=await r.json();
  st.textContent=`mode     ${s.mode}\naction   ${s.action}\nheight   ${s.height.toFixed(2)} m\nheading  ${s.yaw.toFixed(0)} deg\nposition x ${s.x.toFixed(2)}  y ${s.y.toFixed(2)} m\nLED      ${s.led}\nscripts  ${s.clients} connected`;
  const R=s.race||{};racecard.style.display=R.on?'':'none';
@@ -1491,6 +1573,7 @@ poll();
 
 def start_panel(twin, server):
     page = (PANEL_HTML.replace("ACTIONS", json.dumps(PANEL_ACTIONS))
+            .replace("TAP_MS", str(int(BALL_KEY_TAP_S * 1000))).replace("BKEYS", "true" if BALL_KEYS_ON and BALL_ON else "false")
             .replace("VYDEF", str(PANEL_SPEED[1])).replace("VXDEF", str(PANEL_SPEED[0]))
             .replace('value="VX"', f'value="{PANEL_SPEED[0]}"').replace('value="WZ"', f'value="{PANEL_SPEED[2]}"'))
     page_bytes = page.encode()
@@ -1536,6 +1619,9 @@ def start_panel(twin, server):
                 twin.inbox.put(("twin/key", {"k": "name", "name": str(msg["name"])}))
             elif "ball" in msg:
                 twin.inbox.put(("twin/panel", {"act": "ball:" + str(msg["ball"])}))
+            elif "ballkey" in msg:
+                k = msg["ballkey"]
+                twin.inbox.put(("twin/ballkey", {"v": k.get("v"), "step": k.get("step")}))
             self._send(204, b"", "text/plain")
 
     httpd = http.server.ThreadingHTTPServer((HOST, PANEL_PORT), Handler)
@@ -1618,11 +1704,13 @@ def main():
     err = server.start()
     if err:
         sys.exit(f"[twin] ERROR: {err}")
-    os.makedirs(_LOG_DIR, exist_ok=True)
-    log_path = os.path.join(_LOG_DIR, f"go2_twin_{datetime.now():%Y%m%d_%H%M%S}.csv")
-    log_fh = open(log_path, "w", newline="")
-    log = csv.writer(log_fh)
-    log.writerow(["sim_time_s", "mode", "x", "y", "z", "roll", "pitch", "yaw", "vx_cmd", "vy_cmd", "wz_cmd", "event"])
+    log_path = log_fh = None
+    if LOG_ON:
+        os.makedirs(_LOG_DIR, exist_ok=True)
+        log_path = os.path.join(_LOG_DIR, f"go2_twin_{datetime.now():%Y%m%d_%H%M%S}.csv")
+        log_fh = open(log_path, "w", newline="")
+        log = csv.writer(log_fh)
+        log.writerow(["sim_time_s", "mode", "x", "y", "z", "roll", "pitch", "yaw", "vx_cmd", "vy_cmd", "wz_cmd", "event"])
 
     if PANEL_ON:
         try:
@@ -1656,7 +1744,8 @@ def main():
         print("[twin] terminal keys (then Enter): 1 = stand up, 2 = sit, 0 = damping/e-stop, "
               "r = reset, b = ball in front, s = status, q = quit, n NAME = new player, "
               + ", ".join(f"{k} = " + ("reset to start" if v == "reset" else f"{v} on/off")
-                          for k, v in WORLD_KEYS.items()) + f", {MAZE_HINT_KEY} = maze way-out arrows on/off",
+                          for k, v in WORLD_KEYS.items()) + f", {MAZE_HINT_KEY} = maze way-out arrows on/off"
+              + f", {FOLLOW_KEY} = camera follows the dog on/off",
               flush=True)
         while not stop.is_set():
             try:
@@ -1670,6 +1759,8 @@ def main():
                 stop.set()
             elif k == MAZE_HINT_KEY:
                 twin.inbox.put(("twin/key", {"k": "hint"}))
+            elif k == FOLLOW_KEY:
+                twin.inbox.put(("twin/key", {"k": "follow"}))
             elif k in ("r", "b", "s", "0", "1", "2") or k in WORLD_KEYS:
                 twin.inbox.put(("twin/key", {"k": k}))
     threading.Thread(target=terminal, daemon=True).start()
@@ -1677,6 +1768,9 @@ def main():
     # terminal keys arrive through the same inbox as script messages
     orig_handle = twin.handle
     def handle(topic, data):
+        if topic == "twin/ballkey":
+            twin.ball_key(data.get("v"), data.get("step"))
+            return
         if topic == "twin/panel":
             a = data["act"]
             if a == "ball":
@@ -1691,6 +1785,8 @@ def main():
                 twin.show_world(a)
             elif a == "hint":
                 twin.toggle_hint()
+            elif a == "follow":
+                handle("twin/key", {"k": "follow"})
             else:
                 twin.note("panel", a); twin.do(a, {})
             return
@@ -1716,12 +1812,16 @@ def main():
                 twin.show_world("cycle")
             elif k == "hint":
                 twin.toggle_hint()
+            elif k == "follow":
+                follow[0], follow[1] = not follow[0], True
+                twin.note("key", f"camera follows the dog: {'on' if follow[0] else 'off'}")
             elif k == "s":
                 twin.note("key", json.dumps({kk: v for kk, v in twin.sport_state().items() if kk in ("mode", "position", "twin")}))
             return
         orig_handle(topic, data)
     twin.handle = handle
 
+    follow = [VIEWER_FOLLOW, True]                    # [on, changed]: applied in the viewer loop below
     viewer = None
     if SHOW_VIEWER:
         from mujoco import viewer as mj_viewer
@@ -1744,6 +1844,15 @@ def main():
     next_text = 0.0
     try:
         while not stop.is_set() and (viewer is None or viewer.is_running()):
+            if viewer is not None and follow[1]:
+                follow[1] = False
+                with viewer.lock():
+                    cam = viewer.cam
+                    if follow[0]:
+                        cam.type, cam.trackbodyid = mujoco.mjtCamera.mjCAMERA_TRACKING, twin.base_id
+                        cam.distance, cam.elevation = FOLLOW_VIEW
+                    else:
+                        cam.type = mujoco.mjtCamera.mjCAMERA_FREE
             target = t_sim0 + (time.perf_counter() - t_wall0) * REAL_TIME_FACTOR
             n = 0
             with (viewer.lock() if viewer is not None else contextlib.nullcontext()):
@@ -1798,7 +1907,7 @@ def main():
                     if lines:
                         texts.append((None, mujoco.mjtGridPos.mjGRID_TOPRIGHT, "\n".join(lines), ""))
                     viewer.set_texts(texts)
-            if t >= next_log:
+            if log_fh is not None and t >= next_log:
                 next_log = t + 0.01                       # 100 Hz
                 rpy = _quat_to_rpy(twin.d.qpos[3:7])
                 ev = " | ".join(f"{s}: {x}" for _, s, x in twin.events[n_events:])
@@ -1820,10 +1929,11 @@ def main():
         pass
     finally:
         stop.set()
-        log_fh.close()
+        if log_fh is not None:
+            log_fh.close()
         if viewer is not None:
             viewer.close()
-        print(f"[twin] stopped. Log: {log_path}", flush=True)
+        print("[twin] stopped." + (f" Log: {log_path}" if log_path else ""), flush=True)
 
 
 if __name__ == "__main__":
