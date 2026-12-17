@@ -20,3 +20,6 @@ data/actions/_duplicates/
 *_backup.*
 *_backup_*.md
 *.bak
+
+# dev-only helper scripts, never published
+Misc/
