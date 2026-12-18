@@ -94,8 +94,14 @@ v1.14.1: SHOW_OVERLAY False by default (user: all scripts).
 v1.15.0: the viewer camera follows the dog by default (VIEWER_FOLLOW); terminal f (then Enter) or the
          panel button toggles it; Esc in the viewer also frees the camera (MuJoCo's own key).
 v1.15.1: no log CSV by default (LOG_ON False; a day of running wrote 517 MB).
+v1.15.2: viewer opens without MuJoCo's side panels (SHOW_VIEWER_UI False).
+v1.15.3: env GO2_VIEWER_POS="x,y" (screen points, top-left) opens the viewer window right there
+         (GLFW 3.4 position hint; MuJoCo still picks the size: 2/3 of the screen).
+v1.16.0: ball keys also in the MuJoCo window (VIEWER_BALL_KEYS): arrows / Page Up / Page Down, held
+         keys read straight from the window (MuJoCo itself only reports presses), so hold and
+         diagonals work there too.
 
-Author: Emma L. D. Lieker, 2026-12-10 (1.13.3, 1.13.4: 2026-12-11; 1.14.0, 1.14.1: 2026-12-16; 1.15.0, 1.15.1: 2026-12-17), Version 1.15.1
+Author: Emma L. D. Lieker, 2026-12-10 (1.13.3, 1.13.4: 2026-12-11; 1.14.0, 1.14.1: 2026-12-16; 1.15.0-1.16.0: 2026-12-17), Version 1.16.0
 """
 # =============================================================================
 # MASTER VALUES - edit these; everything below is derived from them.
@@ -209,6 +215,7 @@ BALL_KEY_DIAG_SAME_SPEED = True             # two arrows: diagonal as fast as st
 BALL_KEY_HOLD    = True                     # the ball stays where the keys put it (even in the air);
                                             # mouse drag, key b or the ball pad give it back to physics
 BALL_KEY_TIMEOUT_S = 0.5                    # no key news for this long (tab lost focus) = stop
+VIEWER_BALL_KEYS = True                     # the same ball keys in the MuJoCo window (click it first)
 
 # World modules (which ones are built: twin_world.WORLD_MODULES; layout and sizes: twin_modules/<name>.py)
 WORLD_ON_START   = None                     # None | a name from twin_world.WORLD_MODULES (only one is shown at a time)
@@ -230,6 +237,7 @@ PANEL_SPEED      = (0.5, 0.3, 0.8)          # default walk vx m/s, strafe vy m/s
 # Viewer window shortcuts (keys 0-5 belong to the viewer: they show/hide shape groups)
 VIEWER_KEYS      = {"7": "1", "8": "2", "9": "0", "6": "b"}   # viewer key -> terminal command (stand, sit, e-stop, ball)
 SHOW_OVERLAY     = False                    # write the dog's mode and the key legend in the viewer
+SHOW_VIEWER_UI   = False                    # MuJoCo's side panels (Tab / Shift+Tab still toggle them)
 VIEWER_FOLLOW    = True                     # viewer camera follows the dog (toggle: FOLLOW_KEY, panel button)
 FOLLOW_KEY       = "f"                      # terminal key (then Enter); viewer letters are MuJoCo's own
 FOLLOW_VIEW      = (3.0, -25.0)             # camera distance (m) and elevation (deg) when following starts
@@ -1822,19 +1830,65 @@ def main():
     twin.handle = handle
 
     follow = [VIEWER_FOLLOW, True]                    # [on, changed]: applied in the viewer loop below
+    # viewer ball keys (GLFW codes): right, left, down, up, page up, page down -> room direction
+    _VKEY_DIR = {262: (0, -1, 0), 263: (0, 1, 0), 264: (-1, 0, 0), 265: (1, 0, 0), 266: (0, 0, 1), 267: (0, 0, -1)}
+    vkeys = {"on": VIEWER_BALL_KEYS and BALL_KEYS_ON and BALL_ON, "win": None, "press": [], "t0": {},
+             "next": 0.0, "moving": False}
+
+    def viewer_ball_keys():
+        """Taps from on_key, holds read from the window (MuJoCo reports presses only, no releases)."""
+        now = time.perf_counter()
+        while vkeys["press"]:
+            k = vkeys["press"].pop(0)
+            vkeys["t0"][k] = now
+            twin.inbox.put(("twin/ballkey", {"step": _VKEY_DIR[k]}))
+        if vkeys["win"] is None or now < vkeys["next"]:
+            return
+        vkeys["next"] = now + 0.1
+        import glfw
+        held = [k for k in _VKEY_DIR if glfw.get_key(vkeys["win"], k) == glfw.PRESS]
+        for k in list(vkeys["t0"]):
+            if k not in held:
+                del vkeys["t0"][k]
+        v = [0, 0, 0]
+        for k in held:
+            if now - vkeys["t0"].setdefault(k, now - BALL_KEY_TAP_S) >= BALL_KEY_TAP_S:
+                v = [a + b for a, b in zip(v, _VKEY_DIR[k])]
+        if any(v) or vkeys["moving"]:
+            twin.inbox.put(("twin/ballkey", {"v": v}))
+            vkeys["moving"] = any(v)
     viewer = None
     if SHOW_VIEWER:
         from mujoco import viewer as mj_viewer
 
         def on_key(keycode):                          # runs in the viewer thread
             ch = chr(keycode) if 32 <= keycode < 127 else ""
+            if vkeys["on"] and vkeys["win"] is None:  # the viewer's GLFW window (context is current here)
+                try:
+                    import glfw
+                    vkeys["win"] = glfw.get_current_context() or None
+                except Exception:
+                    vkeys["on"] = False
+            if vkeys["on"] and keycode in _VKEY_DIR:
+                vkeys["press"].append(keycode)
             if ch in VIEWER_KEYS:
                 twin.inbox.put(("twin/key", {"k": VIEWER_KEYS[ch]}))
             elif ch == WORLD_VIEWER_KEY:
                 twin.inbox.put(("twin/key", {"k": "world_cycle"}))
             elif keycode == MAZE_HINT_VIEWER_KEY:
                 twin.inbox.put(("twin/key", {"k": "hint"}))
-        viewer = mj_viewer.launch_passive(twin.m, twin.d, key_callback=on_key)
+        pos = os.environ.get("GO2_VIEWER_POS", "").replace(" ", "")
+        if pos:                                       # open the window at x,y instead of MuJoCo's default
+            try:
+                import glfw
+                x, y = (int(float(v)) for v in pos.split(",")[:2])
+                glfw.init()                           # no-op if mjpython already did it; hints survive
+                glfw.window_hint(glfw.POSITION_X, x)
+                glfw.window_hint(glfw.POSITION_Y, y)
+            except Exception as e:                    # bad value or GLFW < 3.4: default position
+                print(f"[twin] GO2_VIEWER_POS ignored ({e})", flush=True)
+        viewer = mj_viewer.launch_passive(twin.m, twin.d, key_callback=on_key,
+                                          show_left_ui=SHOW_VIEWER_UI, show_right_ui=SHOW_VIEWER_UI)
     ball_body = twin.m.body("ball").id if BALL_ON else -1
     t_wall0, t_sim0 = time.perf_counter(), twin.d.time
     next_state = next_cam = next_view = next_log = 0.0
@@ -1844,6 +1898,12 @@ def main():
     next_text = 0.0
     try:
         while not stop.is_set() and (viewer is None or viewer.is_running()):
+            if viewer is not None and vkeys["on"]:
+                try:
+                    viewer_ball_keys()
+                except Exception as e:                    # never let key reading stop the twin
+                    vkeys["on"] = False
+                    twin.note("twin", f"viewer ball keys off: {e!r}")
             if viewer is not None and follow[1]:
                 follow[1] = False
                 with viewer.lock():
