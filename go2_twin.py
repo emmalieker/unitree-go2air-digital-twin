@@ -101,7 +101,7 @@ v1.16.0: ball keys also in the MuJoCo window (VIEWER_BALL_KEYS): arrows / Page U
          keys read straight from the window (MuJoCo itself only reports presses), so hold and
          diagonals work there too.
 
-Author: Emma L. D. Lieker, 2026-12-10 (1.13.3, 1.13.4: 2026-12-11; 1.14.0, 1.14.1: 2026-12-16; 1.15.0-1.16.0: 2026-12-17), Version 1.16.0
+Author: Emma L. D. Lieker, 2026-12-10 (1.13.3, 1.13.4: 2026-12-11; 1.14.0, 1.14.1: 2026-12-16; 1.15.0-1.16.0: 2026-12-17; 1.17.0, 1.17.1: 2026-12-19), Version 1.17.1
 """
 # =============================================================================
 # MASTER VALUES - edit these; everything below is derived from them.
@@ -150,11 +150,18 @@ REAL_MAP         = {                        # twin action -> recording name (com
     "dance":        "dance",
     "jump":         "jump_forward",
     "pounce":       "pounce",
+    "wiggle":       "wiggle_hips",               # 1.17.0: real recordings (2026-12-18)
+    "scrape":       "scrape",
+    "front_flip":   "front_flip",
+    "roll_over":    "wallow___roll_over",
     "recover_sit":  "reset_after_sit_down",      # stand up from sitting
     "recover_lie":  "reset_after_damping",       # stand up from lying / after damping
     "recover":      "reset_after_greet",         # Reset while already standing
 }
 REAL_TRAVEL      = ("jump", "pounce", "dance")  # these also replay the dog's recorded travel (odometry)
+REAL_CUT_MODES   = (3,)                     # a recording ends where the dog switches to one of these modes (3 = walk: residual turn after roll over)
+TRUNK_HALF_M     = (0.19, 0.10, 0.06)       # trunk half size (x, y, z) used for replay height when the body, not the feet, touches the ground
+REAL_KINEMATIC   = ("front_flip", "roll_over")  # posed exactly as recorded, no physics (balance assist would fight the rotation)
 REPLAY_BLEND_S   = 0.3                      # blend from the current pose into the recording
 REPLAY_KP        = 150.0                    # joint stiffness while replaying (Nm/rad; KD as above)
 REPLAY_POS_GAINS = (3000.0, 400.0)          # body position assist: N/m, N*s/m (stand-in for Unitree's balance control)
@@ -341,6 +348,7 @@ SPORT_API = {
     1010: "recover", 1013: "body_height", 1016: "greet", 1017: "stretch",
     1020: "content", 1022: "dance", 1023: "dance", 1029: "scrape",
     1031: "jump", 1032: "pounce", 1033: "wiggle", 1036: "love",
+    1021: "roll_over", 1030: "front_flip",
 }
 
 # sportmodestate "mode" numbers (Unitree sport-mode docs; to verify on the dog)
@@ -480,6 +488,10 @@ def _ik_branch(legs, leg, p, prev_hip):
     return q0, q1, q2
 
 
+_TRUNK_CORNERS = np.array([[sx * TRUNK_HALF_M[0], sy * TRUNK_HALF_M[1], sz * TRUNK_HALF_M[2]]
+                           for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)])
+
+
 def load_real_actions(legs):
     """Read the real-dog recordings and turn them into replay tracks:
     t (s), q (12 joint angles from the 20 Hz foot positions), quat (trunk orientation
@@ -510,8 +522,10 @@ def load_real_actions(legs):
             continue
         starts = ([int(idx[0])] if len(idx) else []) + changed[:1]
         first = min(starts)
-        last = int(idx[-1]) + 1 if len(idx) else len(rows) - 1
-        i0, i1 = max(0, first - 6), min(len(rows), last + 7)
+        cut = next((i for i in range(first + 1, len(rows)) if mode[i] in REAL_CUT_MODES), len(rows))
+        idx = idx[idx < cut]
+        last = int(idx[-1]) + 1 if len(idx) else cut - 1
+        i0, i1 = max(0, first - 6), min(cut, last + 7)
         rz0 = _rpy_to_mat(0, 0, -rpy[i0, 2])
         q, quat, pos, prev = [], [], [], {l: 0.0 for l in _LEGS}
         for i in range(i0, i1):
@@ -527,7 +541,8 @@ def load_real_actions(legs):
             if quat and np.dot(qq, quat[-1]) < 0:
                 qq = -qq
             quat.append(qq)
-            z = -min((rot @ f)[2] for f in feet[i]) + legs.foot_r
+            low_foot = min((rot @ f)[2] for f in feet[i]) - legs.foot_r
+            z = -min(low_foot, (rot @ _TRUNK_CORNERS.T)[2].min())   # lowest foot OR trunk corner on the floor
             dxy = (rz0[:2, :2] @ (xy[i] - xy[i0])) if kind in REAL_TRAVEL else np.zeros(2)
             pos.append([dxy[0], dxy[1], z])
         end_mode = {10: "sit", 6: "lock", 7: "damp"}.get(mode[i1 - 1], "stand")
@@ -911,21 +926,29 @@ class Twin:
             qf = r["quat_from"] if np.dot(r["quat_from"], quat) >= 0 else -r["quat_from"]
             quat = (1 - w) * qf + w * quat
             quat /= np.linalg.norm(quat)
-            # body assist toward the recorded trunk pose (stand-in for Unitree's balance control)
-            kp, kd = REPLAY_POS_GAINS
-            d.qfrc_applied[0:6] = 0
-            d.qfrc_applied[0:3] = kp * (pos - d.qpos[0:3]) - kd * d.qvel[0:3]
-            fz = d.geom_xpos[self.legs.foot_geoms, 2]
-            self.stance = [leg for k, leg in enumerate(_LEGS) if fz[k] < self.legs.foot_r + 0.02]
-            if not self.stance:                              # airborne: the assist carries the weight
-                d.qfrc_applied[2] += self.mass * 9.81
-            err = np.zeros(3)
-            qc, qe = np.zeros(4), np.zeros(4)
-            mujoco.mju_negQuat(qc, d.qpos[3:7])
-            mujoco.mju_mulQuat(qe, qc, quat)                 # error in the trunk frame
-            mujoco.mju_quat2Vel(err, qe, 1.0)
-            kr, kdr = REPLAY_ROT_GAINS
-            d.qfrc_applied[3:6] = kr * err - kdr * d.qvel[3:6]
+            if r["kind"] in REAL_KINEMATIC:                  # pose exactly as recorded, no physics fight
+                d.qfrc_applied[0:6] = 0
+                d.qpos[0:3], d.qpos[3:7] = pos, quat
+                d.qpos[self.legs.jq] = self.target
+                d.qvel[0:6] = 0
+                d.qvel[self.legs.jv] = 0
+                self.stance = []
+            else:
+                # body assist toward the recorded trunk pose (stand-in for Unitree's balance control)
+                kp, kd = REPLAY_POS_GAINS
+                d.qfrc_applied[0:6] = 0
+                d.qfrc_applied[0:3] = kp * (pos - d.qpos[0:3]) - kd * d.qvel[0:3]
+                fz = d.geom_xpos[self.legs.foot_geoms, 2]
+                self.stance = [leg for k, leg in enumerate(_LEGS) if fz[k] < self.legs.foot_r + 0.02]
+                if not self.stance:                              # airborne: the assist carries the weight
+                    d.qfrc_applied[2] += self.mass * 9.81
+                err = np.zeros(3)
+                qc, qe = np.zeros(4), np.zeros(4)
+                mujoco.mju_negQuat(qc, d.qpos[3:7])
+                mujoco.mju_mulQuat(qe, qc, quat)                 # error in the trunk frame
+                mujoco.mju_quat2Vel(err, qe, 1.0)
+                kr, kdr = REPLAY_ROT_GAINS
+                d.qfrc_applied[3:6] = kr * err - kdr * d.qvel[3:6]
             if tl >= r["tr"]["t"][-1]:
                 end = r["tr"]["end"]
                 self.replay = None

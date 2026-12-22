@@ -1,0 +1,23 @@
+{
+  "started": "20261218_174442",
+  "files": [
+    {
+      "file": "dance_1.csv",
+      "label": "Dance",
+      "rows": 467
+    },
+    {
+      "file": "reset_after_dance_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 88
+    }
+  ],
+  "rates_hz": {
+    "rt/lf/lowstate": 1.0,
+    "rt/lf/sportmodestate": 20.0
+  },
+  "motion_mode": {
+    "mode": "normal",
+    "source": "read from dog"
+  }
+}

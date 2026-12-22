@@ -1,0 +1,28 @@
+{
+  "started": "20261218_180042",
+  "files": [
+    {
+      "file": "wallow___roll_over_1.csv",
+      "label": "Wallow / roll over",
+      "rows": 188
+    },
+    {
+      "file": "reset_after_wallow___roll_over_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 86
+    },
+    {
+      "file": "moon_walk_1.csv",
+      "label": "Moon walk",
+      "rows": 187
+    }
+  ],
+  "rates_hz": {
+    "rt/lf/lowstate": 1.0,
+    "rt/lf/sportmodestate": 20.0
+  },
+  "motion_mode": {
+    "mode": "normal",
+    "source": "read from dog"
+  }
+}

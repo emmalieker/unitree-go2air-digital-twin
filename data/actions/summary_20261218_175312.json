@@ -1,0 +1,63 @@
+{
+  "started": "20261218_175312",
+  "files": [
+    {
+      "file": "front_flip_1.csv",
+      "label": "Front flip",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_front_flip_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "left_flip_1.csv",
+      "label": "Left flip",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_left_flip_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 88
+    },
+    {
+      "file": "right_flip_1.csv",
+      "label": "Right flip",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_right_flip_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "back_flip_1.csv",
+      "label": "Back flip",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_back_flip_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 88
+    },
+    {
+      "file": "back_flip_2.csv",
+      "label": "Back flip",
+      "rows": 188
+    },
+    {
+      "file": "reset_after_back_flip_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 89
+    }
+  ],
+  "rates_hz": {
+    "rt/lf/lowstate": 1.0,
+    "rt/lf/sportmodestate": 20.0
+  },
+  "motion_mode": {
+    "mode": "normal",
+    "source": "read from dog"
+  }
+}

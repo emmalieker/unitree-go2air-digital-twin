@@ -23,3 +23,8 @@ data/actions/_duplicates/
 
 # dev-only helper scripts, never published
 Misc/
+
+# folders
+ARCHIVE
+
+failed4Go2Air_*

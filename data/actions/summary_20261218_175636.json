@@ -1,0 +1,63 @@
+{
+  "started": "20261218_175636",
+  "files": [
+    {
+      "file": "scrape_1.csv",
+      "label": "Scrape",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_scrape_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 88
+    },
+    {
+      "file": "wiggle_hips_1.csv",
+      "label": "Wiggle hips",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_wiggle_hips_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "wiggle_hips_2.csv",
+      "label": "Wiggle hips",
+      "rows": 186
+    },
+    {
+      "file": "reset_after_wiggle_hips_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 89
+    },
+    {
+      "file": "wallow___roll_over_1.csv",
+      "label": "Wallow / roll over",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_wallow___roll_over_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 88
+    },
+    {
+      "file": "wallow___roll_over_2.csv",
+      "label": "Wallow / roll over",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_wallow___roll_over_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 89
+    }
+  ],
+  "rates_hz": {
+    "rt/lf/lowstate": 1.0,
+    "rt/lf/sportmodestate": 20.0
+  },
+  "motion_mode": {
+    "mode": "normal",
+    "source": "read from dog"
+  }
+}

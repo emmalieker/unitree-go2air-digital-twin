@@ -49,14 +49,19 @@ Outputs  : OUT_DIR/<action>_<n>.csv and reset_after_<action>_<n>.csv with column
            with a fresh joint sample (the Air streams lowstate at about 1 Hz);
            OUT_DIR/<name>_angles_deg.csv: readable copy for sharing (time, body
            height in cm, tilt and 12 joint angles in degrees, plain column names);
-           OUT_DIR/summary_<timestamp>.json (data rates, rows per file).
+           OUT_DIR/summary_<timestamp>.json (data rates, rows per file, failed flag).
+           Failed recordings: if an action shows no motion (body height, roll/pitch,
+           yaw and travel all below the FAIL_* master values), its two CSVs are saved
+           as FAIL_PREFIX + name (e.g. failed4Go2Air_back_flip_1.csv), and so is the
+           stand-up recorded after it. Stand-ups are never tested on their own: from
+           standing they always show no motion.
 Limits   : data rate depends on the dog's Wi-Fi stream (measured at start);
            the Go2 Air gives READ-ONLY joint data, nothing here moves single joints.
 Requires : unitree_webrtc_connect (same environment as your other Go2 scripts).
 Run      : python go2_record_actions.py      (try it on the twin first:
            bash run_with_twin.sh go2_record_actions.py)
 
-Author: Emma L. D. Lieker, 2026-12-09, Version 1.4.0
+Author: Emma L. D. Lieker, 2026-12-18, Version 1.5.0
 """
 
 # =============================================================================
@@ -88,16 +93,16 @@ RECORD = [
     # ("Locking Posture / prone", ["L2", "A"], "stationary", 1.0),
     # ("Damping",                 ["L2", "B"], "stationary", 2.0),   # legs go limp, dog sinks down
     # --- move (tested on our Go2 Air) ---------------------------------------------
-    ("Dance",                     ["L1", "B"], "move",      20.0),   # 20 s window: the 12 s recording (2026-12-03) was cut mid-dance
+    #("Dance",                     ["L1", "B"], "move",      20.0),   # 20 s window: the 12 s recording (2026-12-03) was cut mid-dance
     # ("Pounce",                  ["R1", "X"], "move",       3.0),   # recorded 2026-12-03
     # ("Jump Forward",            ["R1", "A"], "move",       3.0),
     # --- stationary, Sport API (NOT yet tested) ------------------------------------
     # ("Balance stand",           "api:BalanceStand", "stationary", None),
     # ("Stand up (API)",          "api:StandUp",      "stationary", None),
-    # ("Rise from sit",           "api:RiseSit",      "stationary", None),
+    #("Rise from sit",           "api:RiseSit",      "stationary", None),
     # ("Content",                 "api:Content",      "stationary", None),
-    # ("Scrape",                  "api:Scrape",       "stationary", None),
-    # ("Wiggle hips",             "api:WiggleHips",   "stationary", None),
+    #("Scrape",                  "api:Scrape",       "stationary", None),
+    #("Wiggle hips",             "api:WiggleHips",   "stationary", None),
     # ("Dance 2",                 "api:Dance2",       "stationary", None),
     # --- move: walking and turning with Move (NOT yet tested) ----------------------
     # ("Walk forward",            ("move",  0.3, 0.0, 0.0), "move", 2.0),
@@ -109,25 +114,25 @@ RECORD = [
     # ("Stair Climbing Mode 1",   ["Right", "Start"], "move", 1.0),
     # ("Stair Climbing Mode 2",   ["Left", "Start"],  "move", 1.0),
     # ("Endurance Mode",          ["L1", "Select"],   "move", 1.0),
-    # ("Wallow / roll over",      "api:Wallow",       "move", None),
-    # ("Moon walk",               "api:MoonWalk",     "move", None),
+    #("Wallow / roll over",      "api:Wallow",       "move", None),
+    #("Moon walk",               "api:MoonWalk",     "move", None),
     # ("Cross step",              "api:CrossStep",    "move", None),
     # ("Bound",                   "api:Bound",        "move", None),
     # --- risky: ALLOW_RISKY + typed word; padded clear area only (NOT yet tested) --
-    # ("Front flip",              "api:FrontFlip",    "risky", None),
-    # ("Left flip",               "api:LeftFlip",     "risky", None),
-    # ("Right flip",              "api:RightFlip",    "risky", None),
-    # ("Back flip",               "api:BackFlip",     "risky", None),
-    # ("Handstand",               "api:HandStand",    "risky", None),
-    # ("Walk upright",            "api:WalkUpright",  "risky", None),
+    #("Front flip",              "api:FrontFlip",    "risky", None),
+    #("Left flip",               "api:LeftFlip",     "risky", None),
+    #("Right flip",              "api:RightFlip",    "risky", None),
+    #("Back flip",               "api:BackFlip",     "risky", None),
+    #("Handstand",               "api:HandStand",    "risky", None),
+    ("Walk upright",            "api:WalkUpright",  "risky", None),
     # ("Stand out",               "api:StandOut",     "risky", None),
-    # ("Free jump",               "api:FreeJump",     "risky", None),
+    #("Free jump",               "api:FreeJump",     "risky", None),
 ]
-ALLOW_RISKY    = False                   # False = risky rows are refused before connecting
+ALLOW_RISKY    = True                   # False = risky rows are refused before connecting
 RISKY_CONFIRM_WORD = "FLIP"              # typed (exactly) before EACH risky recording
 UNMEASURED_S   = 6.0                     # duration_s used when a row says None
 CHECK_MOTION_MODE  = True                # read the motion mode once (read-only, api 1001)
-MOTION_MODE_FALLBACK = "normal"          # used if the read fails: "normal" | "mcf"
+MOTION_MODE_FALLBACK = "mcf"          # used if the read fails: "normal" | "mcf"
 MOVE_SEND_HZ   = 10                      # Move requests per second during walk/turn rows
 TURN_YAW_RATE  = 0.8                     # rad/s for turn rows (as in go2_gesture.py)
 TURN_DEG       = 360                     # turn until the IMU yaw has changed this much
@@ -176,6 +181,12 @@ OUT_DIR        = "data/actions"          # relative = next to this script
 READABLE_CSV   = True                    # also write <name>_angles_deg.csv: time + 12 joint angles
                                          # + body height/tilt in degrees, for sharing
 READABLE_DECIMALS = 1                    # decimals for degrees in the readable file
+MARK_FAILED    = True                    # save no-motion action recordings with FAIL_PREFIX
+FAIL_PREFIX    = "failed4Go2Air_"        # add FAIL_PREFIX + "*" to .gitignore to keep them out of git
+FAIL_HEIGHT_M  = 0.03                    # "moved" if body_height range >= this (Air sends 0: never triggers)
+FAIL_TILT_DEG  = 5.7                     # ... or roll or pitch range >= this
+FAIL_YAW_DEG   = 15.0                    # ... or yaw range >= this (turns in place)
+FAIL_TRAVEL_M  = 0.10                    # ... or pos_x or pos_y range >= this
 # =============================================================================
 
 import os
@@ -254,6 +265,21 @@ def dur_of(how, dur):
     return UNMEASURED_S if dur is None else dur
 
 
+def _range(rows, i):
+    v = [r[i] for r in rows if isinstance(r[i], (int, float))]
+    return (max(v) - min(v)) if v else 0.0
+
+
+def did_not_move(rows):
+    """True when height, roll/pitch, yaw and travel all stay below the FAIL_* values."""
+    if not rows:
+        return False                                       # no data: do not judge
+    tilt = math.degrees(max(_range(rows, 7), _range(rows, 8)))
+    return (_range(rows, 3) < FAIL_HEIGHT_M and tilt < FAIL_TILT_DEG
+            and math.degrees(_range(rows, 9)) < FAIL_YAW_DEG
+            and max(_range(rows, 4), _range(rows, 5)) < FAIL_TRAVEL_M)
+
+
 def slug(label):
     return "".join(c if c.isalnum() else "_" for c in label.lower()).strip("_")
 
@@ -311,8 +337,12 @@ class Recorder:
     def start(self):
         self.rows = []
 
-    def stop(self, name, t_press=None):
+    def stop(self, name, t_press=None, check=False, force_fail=False):
+        """Write the CSVs. check = test for no motion; force_fail = mark failed anyway."""
         rows, self.rows = self.rows or [], None
+        failed = MARK_FAILED and (force_fail or (check and did_not_move(rows)))
+        if failed:
+            name = FAIL_PREFIX + name
         t0 = t_press if t_press is not None else (rows[0][0] if rows else 0.0)
         for r in rows:                                     # absolute clock -> seconds from the press
             r[0] = f"{r[0] - t0:.4f}"
@@ -323,7 +353,7 @@ class Recorder:
             w.writerows(rows)
         if READABLE_CSV:
             write_readable(os.path.join(_OUT, f"{name}_angles_deg.csv"), rows)
-        return path, len(rows)
+        return path, len(rows), failed
 
 
 def _deg(v):
@@ -484,22 +514,25 @@ async def main():
                 raise Abort("e-stop")
             return k
 
-    async def record_step(label, how, dur, after_s, name):
-        """Record PRE_S before the press until after_s seconds after it."""
+    async def record_step(label, how, dur, after_s, name, check=False, force_fail=False):
+        """Record PRE_S before the press until after_s seconds after it. Returns failed."""
         await idle(0)                                   # handle a typed 0 / q first
         rec.start()
         await idle(PRE_S)
         t_press = await press(how, dur)
         await idle(max(0.0, after_s - (time.monotonic() - t_press)))
-        path, n = rec.stop(name, t_press)
-        summary["files"].append({"file": os.path.basename(path), "label": label, "rows": n})
-        print(f"  saved {os.path.basename(path)} ({n} rows)")
+        path, n, failed = rec.stop(name, t_press, check, force_fail)
+        summary["files"].append({"file": os.path.basename(path), "label": label, "rows": n,
+                                 "failed": failed})
+        print(f"  saved {os.path.basename(path)} ({n} rows)"
+              + (f"  {_RED}FAILED: no motion{_RST}" if failed and check else ""))
+        return failed
 
-    async def reset(name=None):
+    async def reset(name=None, force_fail=False):
         lab, btn, dur = RESET
         print(f"  -> {lab}")
-        if RECORD_RESETS and name:
-            await record_step(lab, btn, dur, dur + RESET_SETTLE_S, name)
+        if RECORD_RESETS and name:                      # stand-ups: failed only if their action failed
+            await record_step(lab, btn, dur, dur + RESET_SETTLE_S, name, force_fail=force_fail)
         else:
             await press(btn, dur)
             await idle(dur + RESET_SETTLE_S)
@@ -562,18 +595,18 @@ async def main():
                     continue
                 print(f"Recording {lab} ({n}/{REPEATS})...")
                 t_after = (d * (TURN_TIMEOUT_X if kind(how) == "turn" else 1)) + POST_EXTRA_S
-                await record_step(lab, how, d, t_after, name)
+                failed = await record_step(lab, how, d, t_after, name, check=True)
                 if walks:
                     await idle(RESET_SETTLE_S)
                 else:
-                    await reset(f"reset_after_{name}")
+                    await reset(f"reset_after_{name}", force_fail=failed)
                 if state["quit_after_step"]:
                     raise Abort("quit")
         print("\nAll recordings done.")
     except Abort as e:
         print(f"\nStopped: {e}")
         if rec.rows:
-            path, n = rec.stop(f"partial_{_STAMP}")
+            path, n, _ = rec.stop(f"partial_{_STAMP}")
             summary["files"].append({"file": os.path.basename(path), "label": "partial", "rows": n})
             print(f"  partial recording saved: {os.path.basename(path)}")
     except (KeyboardInterrupt, asyncio.CancelledError):

@@ -1,0 +1,73 @@
+{
+  "started": "20261218_174817",
+  "files": [
+    {
+      "file": "moon_walk_1.csv",
+      "label": "Moon walk",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_moon_walk_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 88
+    },
+    {
+      "file": "moon_walk_2.csv",
+      "label": "Moon walk",
+      "rows": 186
+    },
+    {
+      "file": "reset_after_moon_walk_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 89
+    },
+    {
+      "file": "front_flip_1.csv",
+      "label": "Front flip",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_front_flip_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "front_flip_2.csv",
+      "label": "Front flip",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_front_flip_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 88
+    },
+    {
+      "file": "handstand_1.csv",
+      "label": "Handstand",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_handstand_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    },
+    {
+      "file": "handstand_2.csv",
+      "label": "Handstand",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_handstand_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 89
+    }
+  ],
+  "rates_hz": {
+    "rt/lf/lowstate": 1.0,
+    "rt/lf/sportmodestate": 20.3
+  },
+  "motion_mode": {
+    "mode": "normal",
+    "source": "read from dog"
+  }
+}

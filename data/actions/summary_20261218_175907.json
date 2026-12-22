@@ -1,0 +1,33 @@
+{
+  "started": "20261218_175907",
+  "files": [
+    {
+      "file": "wallow___roll_over_1.csv",
+      "label": "Wallow / roll over",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_wallow___roll_over_1.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 86
+    },
+    {
+      "file": "wallow___roll_over_2.csv",
+      "label": "Wallow / roll over",
+      "rows": 187
+    },
+    {
+      "file": "reset_after_wallow___roll_over_2.csv",
+      "label": "Reset / Stand up from a fall",
+      "rows": 87
+    }
+  ],
+  "rates_hz": {
+    "rt/lf/lowstate": 1.0,
+    "rt/lf/sportmodestate": 20.3
+  },
+  "motion_mode": {
+    "mode": "normal",
+    "source": "read from dog"
+  }
+}
