@@ -28,3 +28,6 @@ Misc/
 ARCHIVE
 
 failed4Go2Air_*
+
+# backups live in ARCHIVE/, never published
+*_before_*
